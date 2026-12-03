@@ -1,14 +1,38 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Radio, Map, Bookmark, Route, Activity, Sparkles, Users, Shield, Bot } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Radio, Bookmark, Route, Activity, Users, Shield, ShieldAlert, LogIn, LogOut } from 'lucide-react';
 import { AIAssistantWidget } from '@/components/ai/AIAssistantWidget';
 import { cn } from '@/utils/cn';
 
 export function CommandNavbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [authenticated, setAuthenticated] = useState(false);
+  const [username, setUsername] = useState('');
+
+  useEffect(() => {
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        setAuthenticated(Boolean(data?.authenticated));
+        setUsername(data?.user?.username || '');
+      })
+      .catch(() => {
+        setAuthenticated(false);
+        setUsername('');
+      });
+  }, [pathname]);
+
+  async function handleLogout() {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    setAuthenticated(false);
+    setUsername('');
+    router.replace('/login');
+    router.refresh();
+  }
 
   const navItems = [
     { label: 'Console', href: '/', icon: Activity },
@@ -16,6 +40,7 @@ export function CommandNavbar() {
     { label: 'Planner', href: '/planner', icon: Route },
     { label: 'Analytics', href: '/analytics', icon: Activity },
     { label: 'Community', href: '/community', icon: Users },
+    { label: 'Complaints', href: '/complaints', icon: ShieldAlert },
     { label: 'Watchlist', href: '/bookmarks', icon: Bookmark },
     { label: 'Admin Panel', href: '/admin', icon: Shield },
   ];
@@ -65,10 +90,25 @@ export function CommandNavbar() {
 
           {/* Mobile Quick Action Link */}
           <div className="flex items-center gap-2">
-            <div className="hidden sm:inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400 font-mono">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-              <span>Radar Mesh Active</span>
-            </div>
+            {authenticated ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-3 py-2 text-xs font-bold text-slate-300 transition hover:border-rose-500/40 hover:text-rose-300"
+                title={username ? `Sign out ${username}` : 'Sign out'}
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            ) : (
+              <Link
+                href={`/login?next=${encodeURIComponent(pathname)}`}
+                className="inline-flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-bold text-cyan-300 transition hover:bg-cyan-500/20"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign In</span>
+              </Link>
+            )}
           </div>
         </div>
       </header>

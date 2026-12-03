@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Users, ThumbsUp, MessageSquare, Star, Plus, Sparkles, AlertCircle } from 'lucide-react';
+import { Users, ThumbsUp, Star, Plus, AlertCircle } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 
@@ -22,6 +22,7 @@ export default function CommunityPage() {
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
 
   // Form State
   const [trainNumber, setTrainNumber] = useState('22436');
@@ -29,6 +30,10 @@ export default function CommunityPage() {
   const [crowdLevel, setCrowdLevel] = useState('Moderate');
   const [comment, setComment] = useState('');
   const [rating, setRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState('');
+  const [reviewDescription, setReviewDescription] = useState('');
+  const [reviewRatings, setReviewRatings] = useState({ cleanliness: 5, comfort: 5, food: 5, safety: 5, punctuality: 5 });
+  const [reviewError, setReviewError] = useState('');
 
   useEffect(() => {
     fetch('/api/community')
@@ -64,6 +69,36 @@ export default function CommunityPage() {
     }
   };
 
+  const submitReview = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setReviewError('');
+
+    const response = await fetch('/api/reviews', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        trainNumber,
+        trainName: `#${trainNumber} Express`,
+        title: reviewTitle,
+        description: reviewDescription,
+        ratings: reviewRatings,
+        isVerified: true,
+        visibility: 'anonymous',
+        anonymized: true,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setReviewError(data.error || 'Unable to submit review');
+      return;
+    }
+
+    setReviewTitle('');
+    setReviewDescription('');
+    setReviewRatings({ cleanliness: 5, comfort: 5, food: 5, safety: 5, punctuality: 5 });
+    setIsReviewModalOpen(false);
+  };
+
   return (
     <div className="space-y-6 py-6 font-sans">
       {/* Header */}
@@ -78,12 +113,20 @@ export default function CommunityPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-mono font-bold text-slate-950 hover:bg-cyan-400 transition-all shadow-md"
-        >
-          <Plus className="h-4 w-4" /> Submit Live Report
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setIsReviewModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs font-mono font-bold text-amber-300 hover:bg-amber-500/20"
+          >
+            <Star className="h-4 w-4" /> Write Review
+          </button>
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-mono font-bold text-slate-950 hover:bg-cyan-400 transition-all shadow-md"
+          >
+            <Plus className="h-4 w-4" /> Submit Live Report
+          </button>
+        </div>
       </div>
 
       {/* Reports Feed */}
@@ -124,6 +167,44 @@ export default function CommunityPage() {
           </div>
         ))}
       </div>
+
+      {/* Review Modal */}
+      {isReviewModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl glass-panel border-slate-800 p-6 space-y-4">
+            <h3 className="font-mono font-bold text-lg text-white">Submit Train Review</h3>
+            {reviewError && <div className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300"><AlertCircle className="h-4 w-4" />{reviewError}</div>}
+            <form onSubmit={submitReview} className="space-y-4 font-mono text-xs">
+              <div className="space-y-1">
+                <label className="text-slate-400">Train Number</label>
+                <input type="text" value={trainNumber} maxLength={5} onChange={(event) => setTrainNumber(event.target.value)} className="w-full rounded-xl bg-slate-900 border border-slate-800 p-2.5 text-white outline-none focus:border-cyan-500" />
+              </div>
+              <div className="space-y-1">
+                <label className="text-slate-400">Review Title</label>
+                <input type="text" value={reviewTitle} onChange={(event) => setReviewTitle(event.target.value)} className="w-full rounded-xl bg-slate-900 border border-slate-800 p-2.5 text-white outline-none focus:border-cyan-500" />
+              </div>
+              <div className="space-y-1">
+                <label className="text-slate-400">Experience</label>
+                <textarea value={reviewDescription} onChange={(event) => setReviewDescription(event.target.value)} rows={3} className="w-full rounded-xl bg-slate-900 border border-slate-800 p-2.5 text-white outline-none focus:border-cyan-500" />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {(['cleanliness', 'comfort', 'food', 'safety', 'punctuality'] as const).map((key) => (
+                  <label key={key} className="space-y-1 text-slate-400">
+                    <span className="capitalize">{key}</span>
+                    <select value={reviewRatings[key]} onChange={(event) => setReviewRatings((current) => ({ ...current, [key]: Number(event.target.value) }))} className="w-full rounded-xl bg-slate-900 border border-slate-800 p-2.5 text-white">
+                      {[1, 2, 3, 4, 5].map((value) => <option key={value} value={value}>{value} / 5</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setIsReviewModalOpen(false)} className="rounded-xl px-4 py-2 text-slate-400 hover:text-white">Cancel</button>
+                <button type="submit" className="rounded-xl bg-amber-400 px-4 py-2 font-bold text-slate-950 hover:bg-amber-300">Submit Review</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* New Report Modal */}
       {isModalOpen && (

@@ -1,11 +1,49 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Shield, Server, Cpu, Database, Activity, CheckCircle2, AlertTriangle, Users, FileText } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { Badge } from '@/components/common/Badge';
 
+interface ComplaintItem {
+  id: string;
+  trainNumber: string;
+  trainName: string;
+  coach: string;
+  category: string;
+  severity: 'low' | 'medium' | 'high' | 'urgent';
+  title: string;
+  description: string;
+  status: 'submitted' | 'acknowledged' | 'investigating' | 'resolved' | 'closed';
+  emergency?: boolean;
+  notificationSent?: boolean;
+  createdAt: string;
+}
+
 export default function AdminControlPage() {
+  const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
+
+  async function loadComplaints() {
+    const response = await fetch('/api/complaints', { cache: 'no-store' });
+    const data = await response.json();
+    if (response.ok) setComplaints(data.data || []);
+  }
+
+  useEffect(() => {
+    loadComplaints();
+  }, []);
+
+  async function updateComplaintStatus(id: string, status: ComplaintItem['status']) {
+    const response = await fetch(`/api/complaints/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    if (response.ok) {
+      await loadComplaints();
+    }
+  }
+
   const healthMetrics = [
     { label: 'REST & GraphQL API Gateway', status: 'Healthy', latency: '42 ms', uptime: '99.98%' },
     { label: 'Gemini AI Intelligent Engine', status: 'Healthy', latency: '280 ms', uptime: '99.90%' },
@@ -25,6 +63,55 @@ export default function AdminControlPage() {
           Monitor API gateways, Prisma PostgreSQL connections, AI token consumption, and manage fleet schedules.
         </p>
       </div>
+
+      {/* Complaint Operations Queue */}
+      <Card className="space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="flex items-center gap-2 font-mono font-bold text-base text-white">
+            <FileText className="h-5 w-5 text-cyan-400" />
+            <span>Complaint Operations Queue</span>
+          </div>
+          <Badge variant="cyan">{complaints.length} active reports</Badge>
+        </div>
+
+        {complaints.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-800 py-8 text-center text-sm text-slate-500">
+            No complaints in the queue.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {complaints.map((complaint) => (
+              <div key={complaint.id} className="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 md:grid-cols-[1fr_220px]">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-cyan-400">#{complaint.id}</span>
+                    <Badge variant={complaint.severity === 'urgent' ? 'rose' : 'cyan'}>{complaint.severity}</Badge>
+                    {complaint.emergency && <Badge variant="rose">Emergency hygiene</Badge>}
+                    {complaint.notificationSent && <span className="text-[10px] font-mono text-emerald-400">Staff notified</span>}
+                  </div>
+                  <h3 className="mt-2 font-bold text-white">{complaint.title}</h3>
+                  <p className="mt-1 text-sm text-slate-400">Train #{complaint.trainNumber} / Coach {complaint.coach} / {complaint.category}</p>
+                  <p className="mt-2 text-xs text-slate-500">{complaint.description}</p>
+                </div>
+                <label className="block self-center">
+                  <span className="mb-2 block text-[10px] font-bold uppercase text-slate-500">Status</span>
+                  <select
+                    value={complaint.status}
+                    onChange={(event) => updateComplaintStatus(complaint.id, event.target.value as ComplaintItem['status'])}
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                  >
+                    <option value="submitted">Submitted</option>
+                    <option value="acknowledged">Acknowledged</option>
+                    <option value="investigating">Investigating</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="closed">Closed</option>
+                  </select>
+                </label>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {/* Infrastructure Health Status */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
