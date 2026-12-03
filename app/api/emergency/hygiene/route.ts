@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { complaintStore, ComplaintItem } from '@/lib/complaints';
+import { hasDatabaseConnection, prisma } from '@/lib/prisma';
 
 export async function POST(request: NextRequest) {
   try {
@@ -35,7 +36,29 @@ export async function POST(request: NextRequest) {
       updatedAt: now,
     };
 
-    complaintStore.unshift(complaint);
+    if (hasDatabaseConnection()) {
+      await prisma.complaint.create({
+        data: {
+          publicId: complaint.id,
+          trainNumber: complaint.trainNumber,
+          trainName: complaint.trainName,
+          coach: complaint.coach,
+          seat: complaint.seat,
+          category: 'washroom',
+          severity: 'URGENT',
+          title: complaint.title,
+          description: complaint.description,
+          location: complaint.location,
+          photos: [],
+          status: 'SUBMITTED',
+          visibility: 'anonymous',
+          emergency: true,
+          notificationSent: true,
+        },
+      });
+    } else {
+      complaintStore.unshift(complaint);
+    }
 
     return NextResponse.json(
       {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { complaintStore, ComplaintItem, isValidSeverity, isValidTrainNumber } from '@/lib/complaints';
+import { hasDatabaseConnection, prisma } from '@/lib/prisma';
 
 export type ComplaintStatus = 'submitted' | 'acknowledged' | 'investigating' | 'resolved' | 'closed';
 
@@ -7,6 +8,37 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const status = searchParams.get('status');
   const trainNumber = searchParams.get('trainNumber');
+
+  if (hasDatabaseConnection()) {
+    const data = await prisma.complaint.findMany({
+      where: {
+        ...(status ? { status: status.toUpperCase() as 'SUBMITTED' | 'ACKNOWLEDGED' | 'INVESTIGATING' | 'RESOLVED' | 'CLOSED' } : {}),
+        ...(trainNumber ? { trainNumber } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const mapped = data.map((item) => ({
+      id: item.publicId,
+      trainNumber: item.trainNumber,
+      trainName: item.trainName || `Train ${item.trainNumber}`,
+      coach: item.coach || '',
+      seat: item.seat || '',
+      category: item.category,
+      severity: item.severity.toLowerCase(),
+      title: item.title,
+      description: item.description,
+      location: typeof item.location === 'string' ? item.location : item.coach || '',
+      visibility: item.visibility,
+      status: item.status.toLowerCase(),
+      emergency: item.emergency,
+      notificationSent: item.notificationSent,
+      createdAt: item.createdAt.toISOString(),
+      updatedAt: item.updatedAt.toISOString(),
+    }));
+
+    return NextResponse.json({ success: true, count: mapped.length, data: mapped });
+  }
 
   let data = [...complaintStore];
   if (status) data = data.filter((item) => item.status === status);
@@ -56,6 +88,39 @@ export async function POST(request: NextRequest) {
       createdAt: now,
       updatedAt: now,
     };
+
+    if (hasDatabaseConnection()) {
+      const record = await prisma.complaint.create({
+        data: {
+          publicId: complaint.id,
+          trainNumber: complaint.trainNumber,
+          trainName: complaint.trainName,
+          coach: complaint.coach,
+          seat: complaint.seat,
+          category: complaint.category,
+          severity: complaint.severity.toUpperCase() as 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT',
+          title: complaint.title,
+          description: complaint.description,
+          location: complaint.location,
+          photos: [],
+          status: 'SUBMITTED',
+          visibility: complaint.visibility,
+          emergency: complaint.emergency,
+          notificationSent: complaint.notificationSent,
+        },
+      });
+
+      return NextResponse.json(
+        {
+          success: true,
+          message: 'Complaint submitted successfully',
+          complaintId: record.publicId,
+          estimatedResolutionTime: complaint.severity === 'urgent' ? '30-60 minutes' : '2-4 hours',
+          data: complaint,
+        },
+        { status: 201 }
+      );
+    }
 
     complaintStore.unshift(complaint);
 

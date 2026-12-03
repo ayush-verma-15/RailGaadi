@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { areValidReviewRatings, reviewRatingKeys } from '@/lib/reviews';
+import { hasDatabaseConnection, prisma } from '@/lib/prisma';
 
 export interface ReviewItem {
   id: string;
@@ -25,8 +26,44 @@ export interface ReviewItem {
 
 const reviewStore: ReviewItem[] = [];
 
+async function getAnonymousUserId() {
+  const existing = await prisma.user.findFirst({ where: { phone: 'anonymous-passenger' } });
+  if (existing) return existing.id;
+  const created = await prisma.user.create({
+    data: { phone: 'anonymous-passenger', name: 'Anonymous Passenger', role: 'PASSENGER' },
+  });
+  return created.id;
+}
+
 export async function GET(request: NextRequest) {
   const trainNumber = new URL(request.url).searchParams.get('trainNumber');
+  if (hasDatabaseConnection()) {
+    const records = await prisma.review.findMany({
+      where: {
+        ...(trainNumber ? { trainNumber } : {}),
+        moderationStatus: { in: ['APPROVED', 'PENDING'] },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const data = records.map((record) => ({
+      id: record.publicId,
+      trainNumber: record.trainNumber,
+      trainName: record.trainName || `Train ${record.trainNumber}`,
+      title: record.title,
+      description: record.description,
+      ratings: { cleanliness: record.cleanliness, comfort: record.comfort, food: record.food, safety: record.safety, punctuality: record.punctuality },
+      helpfulVotes: record.helpfulVotes,
+      unhelpfulVotes: record.unhelpfulVotes,
+      isVerified: record.isVerified,
+      moderationStatus: record.moderationStatus.toLowerCase(),
+      visibility: record.visibility,
+      anonymized: record.anonymized,
+      createdAt: record.createdAt.toISOString(),
+    }));
+    return NextResponse.json({ success: true, count: data.length, data });
+  }
+
   let data = [...reviewStore].filter((review) => review.moderationStatus === 'approved' || review.moderationStatus === 'pending');
   if (trainNumber) data = data.filter((review) => review.trainNumber === trainNumber);
   return NextResponse.json({ success: true, count: data.length, data });
@@ -67,7 +104,32 @@ export async function POST(request: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
-    reviewStore.unshift(review);
+    if (hasDatabaseConnection()) {
+      const userId = await getAnonymousUserId();
+      await prisma.review.create({
+        data: {
+          publicId: review.id,
+          userId,
+          trainNumber: review.trainNumber,
+          trainName: review.trainName,
+          title: review.title,
+          description: review.description,
+          cleanliness: review.ratings.cleanliness,
+          comfort: review.ratings.comfort,
+          food: review.ratings.food,
+          safety: review.ratings.safety,
+          punctuality: review.ratings.punctuality,
+          helpfulVotes: 0,
+          unhelpfulVotes: 0,
+          isVerified: review.isVerified,
+          moderationStatus: 'PENDING',
+          visibility: review.visibility,
+          anonymized: review.anonymized,
+        },
+      });
+    } else {
+      reviewStore.unshift(review);
+    }
     return NextResponse.json({ success: true, message: 'Review submitted for moderation', data: review }, { status: 201 });
   } catch (error) {
     console.error('Review submission failed:', error);
