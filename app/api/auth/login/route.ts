@@ -39,26 +39,19 @@ export async function POST(request: NextRequest) {
     let verified: PnrProviderResponse;
 
     if (!providerUrl) {
-      if (process.env.NODE_ENV !== 'development' || pnr !== '1234567890') {
+      if (process.env.NODE_ENV !== 'development' || process.env.PNR_VERIFY_MOCK !== 'true') {
         return NextResponse.json(
-          { error: 'PNR verification is not configured. Set PNR_VERIFY_URL and PNR_VERIFY_API_KEY.' },
+          { error: 'PNR verification is not configured. Set PNR_VERIFY_URL and PNR_VERIFY_API_KEY, or enable PNR_VERIFY_MOCK=true for local development.' },
           { status: 503 }
         );
       }
 
       verified = {
         valid: true,
-        passengerName: 'John Doe',
-        trainNumber: '12345',
+        passengerName: username,
+        trainNumber,
         journeyDate,
       };
-
-      if (username.toLowerCase() !== 'john doe' || trainNumber !== '12345') {
-        return NextResponse.json(
-          { error: 'The PNR and journey details do not match.' },
-          { status: 401 }
-        );
-      }
     } else {
       const providerResponse = await fetch(providerUrl, {
       method: 'POST',
