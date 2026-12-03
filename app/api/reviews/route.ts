@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { areValidReviewRatings, reviewRatingKeys } from '@/lib/reviews';
 import { hasDatabaseConnection, prisma } from '@/lib/prisma';
+import { exceedsJsonSize, sanitizeText } from '@/lib/security';
 
 export interface ReviewItem {
   id: string;
@@ -71,10 +72,13 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    if (exceedsJsonSize(request)) {
+      return NextResponse.json({ success: false, error: 'Request payload is too large.', code: 'PAYLOAD_TOO_LARGE' }, { status: 413 });
+    }
     const body = await request.json();
     const trainNumber = String(body.trainNumber || '').trim();
-    const title = String(body.title || '').trim();
-    const description = String(body.description || '').trim();
+    const title = sanitizeText(body.title, 150);
+    const description = sanitizeText(body.description, 3000);
 
     if (!/^\d{5}$/.test(trainNumber)) {
       return NextResponse.json({ success: false, error: 'Train number must contain exactly 5 digits.', code: 'INVALID_INPUT' }, { status: 400 });

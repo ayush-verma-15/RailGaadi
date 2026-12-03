@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { complaintStore, ComplaintItem, isValidSeverity, isValidTrainNumber } from '@/lib/complaints';
 import { hasDatabaseConnection, prisma } from '@/lib/prisma';
+import { exceedsJsonSize, sanitizeText } from '@/lib/security';
 
 export type ComplaintStatus = 'submitted' | 'acknowledged' | 'investigating' | 'resolved' | 'closed';
 
@@ -49,6 +50,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    if (exceedsJsonSize(request)) {
+      return NextResponse.json({ success: false, error: 'Request payload is too large.', code: 'PAYLOAD_TOO_LARGE' }, { status: 413 });
+    }
     const body = await request.json();
     const required = ['trainNumber', 'coach', 'category', 'severity', 'title', 'description'];
     const missing = required.filter((field) => !String(body[field] || '').trim());
@@ -76,8 +80,8 @@ export async function POST(request: NextRequest) {
       seat: String(body.seat || ''),
       category: String(body.category).toLowerCase(),
       severity: isValidSeverity(body.severity) ? body.severity : 'medium',
-      title: String(body.title).trim(),
-      description: String(body.description).trim(),
+      title: sanitizeText(body.title, 120),
+      description: sanitizeText(body.description, 2000),
       location: String(body.location || body.coach),
       visibility: ['private', 'anonymous', 'public'].includes(body.visibility)
         ? body.visibility

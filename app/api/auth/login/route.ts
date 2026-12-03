@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSessionToken, isValidPnr, maskPnr } from '@/lib/auth';
+import { consumeRateLimit, exceedsJsonSize, readClientIp, sanitizeText } from '@/lib/security';
 
 interface PnrProviderResponse {
   valid?: boolean;
@@ -11,8 +12,18 @@ interface PnrProviderResponse {
 
 export async function POST(request: NextRequest) {
   try {
+    if (exceedsJsonSize(request)) {
+      return NextResponse.json({ error: 'Request payload is too large.', code: 'PAYLOAD_TOO_LARGE' }, { status: 413 });
+    }
+
+    const rateLimit = consumeRateLimit(`login:${readClientIp(request)}`, 5, 60 * 1000);
+    if (!rateLimit.allowed) {
+      const response = NextResponse.json({ error: 'Too many login attempts. Please try again later.', code: 'RATE_LIMITED' }, { status: 429 });
+      response.headers.set('Retry-After', String(rateLimit.retryAfterSeconds));
+      return response;
+    }
     const body = await request.json();
-    const username = String(body.username || '').trim();
+    const username = sanitizeText(body.username, 80);
     const pnr = String(body.pnr || '').replace(/\D/g, '');
     const trainNumber = String(body.trainNumber || '').trim();
     const journeyDate = String(body.journeyDate || '').trim();

@@ -1,9 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { complaintStore, ComplaintItem } from '@/lib/complaints';
 import { hasDatabaseConnection, prisma } from '@/lib/prisma';
+import { consumeRateLimit, exceedsJsonSize, readClientIp, sanitizeText } from '@/lib/security';
 
 export async function POST(request: NextRequest) {
   try {
+    if (exceedsJsonSize(request)) {
+      return NextResponse.json({ success: false, error: 'Request payload is too large.', code: 'PAYLOAD_TOO_LARGE' }, { status: 413 });
+    }
+
+    const rateLimit = consumeRateLimit(`emergency:${readClientIp(request)}`, 3, 5 * 60 * 1000);
+    if (!rateLimit.allowed) {
+      const response = NextResponse.json({ success: false, error: 'Too many emergency reports. Please wait before submitting again.', code: 'RATE_LIMITED' }, { status: 429 });
+      response.headers.set('Retry-After', String(rateLimit.retryAfterSeconds));
+      return response;
+    }
     const body = await request.json();
     const trainNumber = String(body.trainNumber || '').trim();
     const coach = String(body.coach || '').trim();
@@ -26,7 +37,7 @@ export async function POST(request: NextRequest) {
       category: 'washroom',
       severity: 'urgent',
       title: 'Emergency hygiene issue',
-      description: String(body.description || `Urgent hygiene issue reported in ${coach}, ${area}.`).trim(),
+      description: sanitizeText(body.description || `Urgent hygiene issue reported in ${coach}, ${area}.`, 2000),
       location: area,
       visibility: 'anonymous',
       status: 'submitted',
