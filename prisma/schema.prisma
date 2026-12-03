@@ -1,6 +1,6 @@
-// Prisma Schema for RailPulse AI
+// Prisma Schema for RailGaadi / RailPulse AI
 datasource db {
-  provider = "postgresql"
+  provider = "mongodb"
   url      = env("DATABASE_URL")
 }
 
@@ -9,7 +9,8 @@ generator client {
 }
 
 enum Role {
-  USER
+  PASSENGER
+  STAFF
   ADMIN
 }
 
@@ -29,39 +30,84 @@ enum CrowdLevel {
   PACKED
 }
 
+enum ComplaintStatus {
+  SUBMITTED
+  ACKNOWLEDGED
+  INVESTIGATING
+  RESOLVED
+  CLOSED
+}
+
+enum ComplaintSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
-  id            String fontId    @id @default(uuid())
-  email         String            @unique
-  name          String?
-  passwordHash  String?
-  role          Role              @default(USER)
-  avatarUrl     String?
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-  bookmarks     Bookmark[]
-  reports       CommunityReport[]
-  searches      RecentSearch[]
+  id              String              @id @default(auto()) @map("_id") @db.ObjectId
+  phone           String?
+  email           String?             @unique
+  name            String?
+  role            Role                @default(PASSENGER)
+  isActive        Boolean             @default(true)
+  passwordHash    String?
+  avatarUrl       String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  journeys        PassengerJourney[]
+  bookmarks       Bookmark[]
+  reports         CommunityReport[]
+  complaints      Complaint[]
+  reviews         Review[]
+  searches        RecentSearch[]
+}
+
+model PassengerJourney {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  hashedPnr     String
+  passengerName String
+  trainNumber   String
+  journeyDate   DateTime
+  source        String?
+  destination   String?
+  coach         String?
+  seat          String?
+  userId        String   @db.ObjectId
+  verifiedAt    DateTime @default(now())
+  expiresAt     DateTime
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([trainNumber, journeyDate])
+  @@index([expiresAt])
 }
 
 model Train {
-  id             String      @id @default(uuid())
-  number         String      @unique
+  id             String            @id @default(auto()) @map("_id") @db.ObjectId
+  number         String            @unique
   name           String
   originCode     String
   originName     String
   destCode       String
   destName       String
-  category       String      @default("Superfast")
-  avgSpeedKmh    Int         @default(110)
-  totalDistance  Int         @default(1000)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  category       String            @default("Superfast")
+  avgSpeedKmh    Int               @default(110)
+  totalDistance  Int               @default(1000)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
   bookmarks      Bookmark[]
-  reports        CommunityReport[]
 }
 
 model Station {
-  id        String   @id @default(uuid())
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
   code      String   @unique
   name      String
   lat       Float
@@ -72,9 +118,9 @@ model Station {
 }
 
 model Bookmark {
-  id        String   @id @default(uuid())
-  userId    String
-  trainId   String
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  trainId   String   @db.ObjectId
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   train     Train    @relation(fields: [trainId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
@@ -83,22 +129,80 @@ model Bookmark {
 }
 
 model CommunityReport {
-  id          String     @id @default(uuid())
-  userId      String
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String      @db.ObjectId
   trainNumber String
   type        ReportType
   crowdLevel  CrowdLevel?
   comment     String?
-  rating      Int?       @default(5)
-  upvotes     Int        @default(0)
-  createdAt   DateTime   @default(now())
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  train       Train?     @relation(fields: [trainNumber], references: [number], onDelete: SetNull)
+  rating      Int         @default(5)
+  upvotes     Int         @default(0)
+  createdAt   DateTime    @default(now())
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Complaint {
+  id          String            @id @default(auto()) @map("_id") @db.ObjectId
+  publicId    String            @unique
+  userId      String?           @db.ObjectId
+  journeyId   String?           @db.ObjectId
+  trainNumber String
+  trainName   String?
+  coach       String?
+  seat        String?
+  category    String
+  severity    ComplaintSeverity
+  title       String
+  description String
+  location    Json?
+  photos      String[]
+  status      ComplaintStatus   @default(SUBMITTED)
+  visibility  String            @default("anonymous")
+  emergency   Boolean           @default(false)
+  notificationSent Boolean      @default(false)
+  resolution  Json?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([trainNumber])
+  @@index([status])
+  @@index([severity])
+  @@index([createdAt])
+}
+
+model Review {
+  id                String           @id @default(auto()) @map("_id") @db.ObjectId
+  publicId          String           @unique
+  userId            String           @db.ObjectId
+  trainNumber       String
+  trainName         String?
+  title             String
+  description       String
+  cleanliness       Int
+  comfort           Int
+  food              Int
+  safety            Int
+  punctuality       Int
+  helpfulVotes      Int              @default(0)
+  unhelpfulVotes    Int              @default(0)
+  isVerified        Boolean          @default(false)
+  moderationStatus  ModerationStatus @default(PENDING)
+  visibility        String           @default("anonymous")
+  anonymized        Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([trainNumber])
+  @@index([moderationStatus])
+  @@index([createdAt])
 }
 
 model RecentSearch {
-  id          String   @id @default(uuid())
-  userId      String
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @db.ObjectId
   query       String
   trainNumber String?
   searchedAt  DateTime @default(now())
