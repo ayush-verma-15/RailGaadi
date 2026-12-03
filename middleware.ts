@@ -5,6 +5,8 @@ const publicPaths = [
   '/login',
   '/manifest.json',
   '/favicon.ico',
+  '/api/health',
+  '/api/release',
   '/api/auth/',
   '/api/search',
   '/api/stations/search',

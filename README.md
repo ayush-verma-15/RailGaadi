@@ -135,6 +135,11 @@ RailGaadi-main/
 The project uses the following environment variables. Populate them in a `.env` file at the project root.
 
 ```env
+JWT_SECRET=
+JWT_EXPIRES_IN=7d
+PNR_VERIFY_URL=
+PNR_VERIFY_API_KEY=
+DATABASE_URL=
 RAILRADAR_API_KEY=
 NEXT_PUBLIC_MAPTILER_API_KEY=
 OPENWEATHER_API_KEY=
@@ -143,6 +148,9 @@ UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
 ```
 
+- `JWT_SECRET`: required production secret with at least 32 characters.
+- `PNR_VERIFY_URL` / `PNR_VERIFY_API_KEY`: optional PNR verification provider settings.
+- `DATABASE_URL`: MongoDB Atlas connection string for persistent complaints and reviews.
 - `RAILRADAR_API_KEY`: API key for railway telemetry / schedule data.
 - `NEXT_PUBLIC_MAPTILER_API_KEY`: Public MapTiler API key for basemaps.
 - `OPENWEATHER_API_KEY`: OpenWeather API key for weather-driven analytics.
@@ -190,6 +198,35 @@ npm run start
 - `npm run start` — Start Next.js production server.
 - `npm run lint` — Run ESLint checks.
 - `npm run prisma:generate` — Generate Prisma client from schema.
+- `npm test` — Run validation unit tests.
+- `npm run test:watch` — Run Vitest in watch mode.
+
+---
+
+## 🚦 Health and Release Endpoints
+
+- `GET /api/health` — database and integration status
+- `GET /api/release` — environment and deployed commit metadata
+
+Use `/api/health` for uptime monitoring. It returns `503` when a configured database cannot be reached and `200` otherwise.
+
+---
+
+## ☁️ Vercel Deployment
+
+1. Import `https://github.com/ayush-verma-15/RailGaadi.git` in Vercel.
+2. Confirm Next.js is detected automatically.
+3. Add environment variables from `.env.example` in Vercel Project Settings.
+4. Set `JWT_SECRET` and `DATABASE_URL` for production.
+5. Deploy the `main` branch.
+
+After deployment:
+- Open `/api/health`
+- Open `/api/release`
+- Verify `/login`, `/complaints`, `/community`, and `/admin`
+- In Vercel Logs, confirm there are no build or server runtime errors
+
+For rollback, reopen the Vercel deployment history and promote the previous successful deployment.
 
 ---
 
