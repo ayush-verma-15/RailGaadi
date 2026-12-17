@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { isValidPnr, maskPnr } from './auth';
+import { isVerifiedBookingOwnership } from './booking-ownership';
 import { isComplaintStatus, isValidSeverity, isValidTrainNumber } from './complaints';
+import { isStrictPnrVerificationMatch } from './pnr-verification';
 import { areValidReviewRatings, isValidReviewRating } from './reviews';
 
 describe('RailGaadi validation', () => {
@@ -12,6 +14,49 @@ describe('RailGaadi validation', () => {
 
   it('masks PNR values while preserving first and last digits', () => {
     expect(maskPnr('1234567890')).toBe('12****90');
+  });
+
+  it('requires an exact PNR, passenger, train, and date match for login', () => {
+    const expected = {
+      pnr: '1234567890',
+      passengerName: 'Asha Verma',
+      trainNumber: '22436',
+      journeyDate: '2026-12-18',
+    };
+    const verified = {
+      valid: true,
+      pnrNumber: '1234567890',
+      passengerName: 'Asha Verma',
+      trainNumber: '22436',
+      journeyDate: '2026-12-18',
+    };
+
+    expect(isStrictPnrVerificationMatch(verified, expected)).toBe(true);
+    expect(isStrictPnrVerificationMatch({ ...verified, passengerName: undefined }, expected)).toBe(false);
+    expect(isStrictPnrVerificationMatch({ ...verified, trainNumber: undefined }, expected)).toBe(false);
+    expect(isStrictPnrVerificationMatch({ ...verified, journeyDate: undefined }, expected)).toBe(false);
+    expect(isStrictPnrVerificationMatch({ ...verified, pnrNumber: '0987654321' }, expected)).toBe(false);
+    expect(isStrictPnrVerificationMatch({ ...verified, passengerName: 'Different Person' }, expected)).toBe(false);
+  });
+
+  it('requires verified booking ownership and a booking-linked mobile number', () => {
+    const expected = {
+      pnr: '1234567890',
+      passengerName: 'Asha Verma',
+      trainNumber: '22436',
+      journeyDate: '2026-12-18',
+    };
+    const proof = {
+      ownershipVerified: true,
+      ...expected,
+      registeredMobile: '+919876543210',
+    };
+
+    expect(isVerifiedBookingOwnership(proof, expected)).toBe(true);
+    expect(isVerifiedBookingOwnership({ ...proof, registeredMobile: undefined }, expected)).toBe(false);
+    expect(isVerifiedBookingOwnership({ ...proof, ownershipVerified: false }, expected)).toBe(false);
+    expect(isVerifiedBookingOwnership({ ...proof, trainNumber: '22437' }, expected)).toBe(false);
+    expect(isVerifiedBookingOwnership({ ...proof, passengerName: 'Different Person' }, expected)).toBe(false);
   });
 
   it('validates train numbers and complaint severity', () => {

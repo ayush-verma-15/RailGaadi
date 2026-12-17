@@ -27,7 +27,13 @@ export async function GET() {
     integrations: {
       database,
       jwt: Boolean(process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32),
-      pnrVerification: Boolean(process.env.PNR_VERIFY_URL),
+      pnrVerification: false,
+      bookingOwnershipVerification: false,
+      otpVerification: Boolean(
+        process.env.TWILIO_ACCOUNT_SID
+          && process.env.TWILIO_AUTH_TOKEN
+          && process.env.TWILIO_VERIFY_SERVICE_SID
+      ),
       railRadar: Boolean(process.env.RAILRADAR_API_KEY),
       mapTiler: Boolean(process.env.NEXT_PUBLIC_MAPTILER_API_KEY),
       weather: Boolean(process.env.OPENWEATHER_API_KEY),

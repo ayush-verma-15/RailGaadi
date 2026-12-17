@@ -137,8 +137,12 @@ The project uses the following environment variables. Populate them in a `.env` 
 ```env
 JWT_SECRET=
 JWT_EXPIRES_IN=7d
-PNR_VERIFY_URL=
-PNR_VERIFY_API_KEY=
+BOOKING_OWNERSHIP_PROVIDER=
+BOOKING_OWNERSHIP_API_URL=
+BOOKING_OWNERSHIP_API_KEY=
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_VERIFY_SERVICE_SID=
 DATABASE_URL=
 RAILRADAR_API_KEY=
 NEXT_PUBLIC_MAPTILER_API_KEY=
@@ -149,13 +153,21 @@ UPSTASH_REDIS_REST_TOKEN=
 ```
 
 - `JWT_SECRET`: required production secret with at least 32 characters.
-- `PNR_VERIFY_URL` / `PNR_VERIFY_API_KEY`: optional PNR verification provider settings.
+- `BOOKING_OWNERSHIP_PROVIDER`, `BOOKING_OWNERSHIP_API_URL`, and `BOOKING_OWNERSHIP_API_KEY`: reserved for an authorized booking-ownership provider. No supported provider adapter is available yet; setting these values alone will not enable login.
+- `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID`: Twilio Verify credentials. Twilio can verify control of a phone number but cannot establish ticket ownership by itself.
+- `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`: required for persistent OTP challenge expiry, rate limiting, and replay protection before OTP login can be enabled.
+- `PNR_VERIFY_MOCK`: local-development test mode only. Production login is disabled regardless of this setting.
 - `DATABASE_URL`: MongoDB Atlas connection string for persistent complaints and reviews.
 - `RAILRADAR_API_KEY`: API key for railway telemetry / schedule data.
 - `NEXT_PUBLIC_MAPTILER_API_KEY`: Public MapTiler API key for basemaps.
 - `OPENWEATHER_API_KEY`: OpenWeather API key for weather-driven analytics.
 - `OPENTOPOGRAPHY_API_KEY`: OpenTopography key for terrain elevation or slope metrics.
-- `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`: Redis cache / persistence support for session or telemetry state.
+
+### Passenger login integration contract
+
+The server-side booking-ownership adapter must map the authorized provider response to the internal `BookingOwnershipVerifier` contract in `lib/booking-ownership.ts`. A successful proof must include an exact PNR, passenger name, train number, journey date, and booking-linked mobile number in E.164 format. The adapter must fail closed if any field is absent or mismatched.
+
+The production flow must send Twilio Verify only to that provider-returned mobile number, persist a short-lived challenge, rate-limit requests and attempts, consume each challenge once, and issue a JWT only after Twilio returns an approved result. No provider-specific endpoint or response mapping is enabled until an authorized API contract is supplied and implemented. Production login therefore remains disabled.
 
 ---
 
@@ -217,7 +229,7 @@ Use `/api/health` for uptime monitoring. It returns `503` when a configured data
 1. Import `https://github.com/ayush-verma-15/RailGaadi.git` in Vercel.
 2. Confirm Next.js is detected automatically.
 3. Add environment variables from `.env.example` in Vercel Project Settings.
-4. Set `JWT_SECRET` and `DATABASE_URL` for production.
+4. Set `JWT_SECRET` and `DATABASE_URL` for production. Passenger login remains disabled until an authorized booking-ownership API contract is available and implemented, Twilio Verify is wired to the provider-verified mobile number, and persistent OTP expiry/rate-limit/replay protection is configured. Do not use a PNR-status-only API for login.
 5. Deploy the `main` branch.
 
 After deployment:

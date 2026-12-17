@@ -5,6 +5,26 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, Loader2, Radio, ShieldCheck } from 'lucide-react';
 
 export default function LoginPage() {
+  if (process.env.NODE_ENV === 'production') {
+    return (
+      <div className="mx-auto flex min-h-[calc(100vh-220px)] max-w-md items-center justify-center py-8">
+        <div className="glass-panel w-full rounded-3xl border-cyan-500/20 p-6 text-center md:p-8">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-500 text-slate-950">
+            <Radio className="h-6 w-6" />
+          </div>
+          <h1 className="text-2xl font-black text-white">Passenger Login Unavailable</h1>
+          <p className="mt-3 text-sm leading-relaxed text-slate-400">
+            Passenger login will be available after an authorized booking-ownership provider and OTP verification are configured.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return <DevelopmentLoginPage />;
+}
+
+function DevelopmentLoginPage() {
   const router = useRouter();
   const [form, setForm] = useState({ username: '', pnr: '', trainNumber: '', journeyDate: '' });
   const [error, setError] = useState('');
@@ -88,7 +108,7 @@ export default function LoginPage() {
         </form>
 
         <p className="mt-5 text-center text-xs leading-relaxed text-slate-500">
-          PNR verification is processed only through the configured server-side provider. No PNR is stored in this browser session.
+          Local test login only. Production access requires authorized booking-ownership verification and OTP confirmation.
         </p>
       </div>
     </div>

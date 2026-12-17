@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSessionToken, isValidPnr, maskPnr } from '@/lib/auth';
+import { isStrictPnrVerificationMatch } from '@/lib/pnr-verification';
 import { consumeRateLimit, exceedsJsonSize, readClientIp, sanitizeText } from '@/lib/security';
 
-interface PnrProviderResponse {
-  valid?: boolean;
-  passengerName?: string;
-  trainNumber?: string;
-  journeyDate?: string;
-  [key: string]: unknown;
-}
-
 export async function POST(request: NextRequest) {
+  if (process.env.NODE_ENV === 'production') {
+    return NextResponse.json(
+      { error: 'Passenger login is disabled until authorized booking ownership and OTP verification are available.' },
+      { status: 503 }
+    );
+  }
+
   try {
     if (exceedsJsonSize(request)) {
       return NextResponse.json({ error: 'Request payload is too large.', code: 'PAYLOAD_TOO_LARGE' }, { status: 413 });
@@ -35,49 +35,33 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'PNR must contain exactly 10 digits.' }, { status: 400 });
     }
 
-    const providerUrl = process.env.PNR_VERIFY_URL;
-    let verified: PnrProviderResponse;
-
-    if (!providerUrl) {
-      if (process.env.NODE_ENV !== 'development' || process.env.PNR_VERIFY_MOCK !== 'true') {
-        return NextResponse.json(
-          { error: 'PNR verification is not configured. Set PNR_VERIFY_URL and PNR_VERIFY_API_KEY, or enable PNR_VERIFY_MOCK=true for local development.' },
-          { status: 503 }
-        );
-      }
-
-      verified = {
-        valid: true,
-        passengerName: username,
-        trainNumber,
-        journeyDate,
-      };
-    } else {
-      const providerResponse = await fetch(providerUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(process.env.PNR_VERIFY_API_KEY
-          ? { Authorization: `Bearer ${process.env.PNR_VERIFY_API_KEY}` }
-          : {}),
-      },
-      body: JSON.stringify({ pnr, trainNumber, journeyDate, passengerName: username }),
-      cache: 'no-store',
-      });
-
-      if (!providerResponse.ok) {
-        return NextResponse.json({ error: 'PNR verification failed.' }, { status: 401 });
-      }
-
-      verified = (await providerResponse.json()) as PnrProviderResponse;
+    if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+      return NextResponse.json(
+        { error: 'Passenger login is not configured. Set a JWT_SECRET of at least 32 characters.' },
+        { status: 503 }
+      );
     }
 
-    const passengerMatches = !verified.passengerName || verified.passengerName.trim().toLowerCase() === username.toLowerCase();
-    const trainMatches = !verified.trainNumber || verified.trainNumber === trainNumber;
-    const dateMatches = !verified.journeyDate || verified.journeyDate === journeyDate;
+    if (process.env.NODE_ENV !== 'development' || process.env.PNR_VERIFY_MOCK !== 'true') {
+      return NextResponse.json(
+        { error: 'Local test login is disabled. Passenger login requires an authorized booking-ownership provider and OTP verification.' },
+        { status: 503 }
+      );
+    }
 
-    if (verified.valid !== true || !passengerMatches || !trainMatches || !dateMatches) {
-      return NextResponse.json({ error: 'The PNR and journey details do not match.' }, { status: 401 });
+    const verified = {
+      valid: true,
+      pnrNumber: pnr,
+      passengerName: username,
+      trainNumber,
+      journeyDate,
+    };
+
+    if (!isStrictPnrVerificationMatch(verified, { pnr, passengerName: username, trainNumber, journeyDate })) {
+      return NextResponse.json(
+        { error: 'The provider could not verify the PNR, passenger name, train number, and journey date.' },
+        { status: 401 }
+      );
     }
 
     const token = await createSessionToken({
@@ -95,7 +79,6 @@ export async function POST(request: NextRequest) {
 
     response.cookies.set('railpulse_session', token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
       sameSite: 'strict',
       path: '/',
       maxAge: 60 * 60 * 24 * 7,
