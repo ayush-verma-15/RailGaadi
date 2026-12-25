@@ -2,9 +2,9 @@
 
 Check where a train is heading, compare routes and see the estimated risk of a delay.
 
-[Open the demo](https://rail-gaadi-cyan.vercel.app/) · [See how feedback is stored](https://github.com/ayush-verma-15/RailGaadi/commit/ad32baf94391badd8a0cc9d8f6cf42344624a154)
+[Browse the tests](lib/railgaadi.test.ts) · [See how feedback is stored](https://github.com/ayush-verma-15/RailGaadi/commit/ad32baf94391badd8a0cc9d8f6cf42344624a154)
 
-**What to try** — Search for a train and inspect its route. The demo can fall back to sample data, and delay estimates use rules. Check official railway information before making travel decisions.
+**Current status** — The hosted app stops at the passenger login screen. To explore the implementation, start with the tests above. Train lookups can fall back to sample data, and delay estimates use rules.
 
 **A design decision** — A booking reference alone cannot prove who owns a ticket. [Passenger login stays disabled](https://github.com/ayush-verma-15/RailGaadi/commit/b968c47fc3022a48580e801ec55ae190f0df8eeb) until ownership can be verified.
 
@@ -16,7 +16,7 @@ RailGaadi is a full-stack Next.js application built with the App Router. The pro
 
 Key capabilities:
 - Live train telemetry and vehicle tracking
-- AI-style delay risk prediction
+- Rule-based delay risk estimates
 - Eco footprint analytics and carbon comparison
 - Fleet matrix and mission-critical train dashboards
 - Inter-corridor route planner
