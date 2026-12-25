@@ -1,8 +1,12 @@
 # RailGaadi / RailPulse AI
 
-This repository contains the **RailGaadi** project, a Next.js-based railway telemetry and route intelligence platform designed for Indian Railways corridors.
+Check where a train is heading, compare routes and see the estimated risk of a delay.
 
-It includes dynamic live train telemetry, route planning, fleet dashboards, delay risk scoring, eco analytics, search, and bookmark/watchlist capabilities.
+[Open the demo](https://rail-gaadi-cyan.vercel.app/) · [See how feedback is stored](https://github.com/ayush-verma-15/RailGaadi/commit/ad32baf94391badd8a0cc9d8f6cf42344624a154)
+
+**What to try** — Search for a train and inspect its route. The demo can fall back to sample data, and delay estimates use rules. Check official railway information before making travel decisions.
+
+**A design decision** — A booking reference alone cannot prove who owns a ticket. [Passenger login stays disabled](https://github.com/ayush-verma-15/RailGaadi/commit/b968c47fc3022a48580e801ec55ae190f0df8eeb) until ownership can be verified.
 
 ---
 
